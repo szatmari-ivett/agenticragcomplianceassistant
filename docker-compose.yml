@@ -1,0 +1,24 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./data/raw:/app/data/raw:ro
+      - ./data/chroma:/app/data/chroma
+      - ./data/eval_results:/app/data/eval_results
+    environment:
+      - LLM_PROVIDER=dummy
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    profiles:
+      - ollama
+
+volumes:
+  ollama_data:

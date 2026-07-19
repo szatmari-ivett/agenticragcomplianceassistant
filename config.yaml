@@ -1,0 +1,44 @@
+project:
+  name: agentic-rag-compliance-assistant
+  language: hu
+
+paths:
+  raw_documents: data/raw
+  chroma_persist: data/chroma
+  eval_results: data/eval_results
+
+rag:
+  chunk_size: 800
+  chunk_overlap: 120
+  top_k: 4
+  candidate_multiplier: 3
+  doc_type_boost: 0.08
+  score_threshold: 0.25
+  embedding_model: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+
+llm:
+  provider: dummy  # dummy | ollama
+  ollama_base_url: http://localhost:11434
+  ollama_model: llama3.2:3b
+
+documents:
+  - file: 01_naih_munkahelyi_adatvedelem.pdf
+    doc_type: adatvedelem
+    title: NAIH - Munkahelyi adatkezelések
+    effective_date: "2016-11-16"
+  - file: 02_munkajogi_kisokos.pdf
+    doc_type: munkajog
+    title: MASzSz - Munkajogi kisokos
+    effective_date: "2025-01-01"
+  - file: 03_informatikai_biztonsag.pdf
+    doc_type: it_biztonsag
+    title: NKI - Információbiztonsági kézikönyv
+    effective_date: "2021-12-01"
+  - file: 04_adatvedelmi_szabalyzat.pdf
+    doc_type: belso_szabalyzat
+    title: GFE - Adatvédelmi szabályzat
+    effective_date: "2024-02-09"
+  - file: 05_naih_gdpr_tajekoztato.pdf
+    doc_type: gdpr
+    title: NAIH - GDPR tájékoztató
+    effective_date: "2018-05-25"

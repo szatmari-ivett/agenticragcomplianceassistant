@@ -1,0 +1,94 @@
+[
+  {
+    "id": "q01",
+    "question": "Milyen adatkezelések tartoznak a munkáltatói ellenőrzés körébe?",
+    "expected_sources": ["01_naih_munkahelyi_adatvedelem.pdf"],
+    "expected_keywords": ["kamerás", "internethasználat", "ellenőrzés"]
+  },
+  {
+    "id": "q02",
+    "question": "Mi az adatkezelés célhoz kötöttségének gyakorlati követelménye munkahelyen?",
+    "expected_sources": ["01_naih_munkahelyi_adatvedelem.pdf"],
+    "expected_keywords": ["cél", "meghatároz"]
+  },
+  {
+    "id": "q03",
+    "question": "Kell-e előzetesen tájékoztatni a munkavállalót az adatkezelésről?",
+    "expected_sources": ["01_naih_munkahelyi_adatvedelem.pdf"],
+    "expected_keywords": ["tájékoztatás", "előzetes"]
+  },
+  {
+    "id": "q04",
+    "question": "Mikor kell írásbeli munkaszerződést kötni?",
+    "expected_sources": ["02_munkajogi_kisokos.pdf"],
+    "expected_keywords": ["írásbeli", "munkaszerződés"]
+  },
+  {
+    "id": "q05",
+    "question": "Meddig érvényes a szóban megkötött munkaszerződés?",
+    "expected_sources": ["02_munkajogi_kisokos.pdf"],
+    "expected_keywords": ["30 nap", "munkába lépés"]
+  },
+  {
+    "id": "q06",
+    "question": "Mi a heti pihenőidő minimális hossza?",
+    "expected_sources": ["02_munkajogi_kisokos.pdf"],
+    "expected_keywords": ["pihenőidő", "48 óra"]
+  },
+  {
+    "id": "q07",
+    "question": "Mi a NKI kézikönyv célja?",
+    "expected_sources": ["03_informatikai_biztonsag.pdf"],
+    "expected_keywords": ["védelmi intézkedés", "információbiztonság"]
+  },
+  {
+    "id": "q08",
+    "question": "Kiknek szól az információbiztonsági kézikönyv?",
+    "expected_sources": ["03_informatikai_biztonsag.pdf"],
+    "expected_keywords": ["információbiztonsági felelős", "szervezet"]
+  },
+  {
+    "id": "q09",
+    "question": "Mi az adatvédelmi szabályzat célja az egyetemen?",
+    "expected_sources": ["04_adatvedelmi_szabalyzat.pdf"],
+    "expected_keywords": ["személyes adat", "adatbiztonság"]
+  },
+  {
+    "id": "q10",
+    "question": "Ki felel az adatkezelési nyilvántartásért?",
+    "expected_sources": ["04_adatvedelmi_szabalyzat.pdf"],
+    "expected_keywords": ["adatkezelési nyilvántartás", "adatvédelmi tisztviselő"]
+  },
+  {
+    "id": "q11",
+    "question": "Mire terjed ki az adatvédelmi szabályzat hatálya?",
+    "expected_sources": ["04_adatvedelmi_szabalyzat.pdf"],
+    "expected_keywords": ["személyi hatály", "tárgyi hatály"]
+  },
+  {
+    "id": "q12",
+    "question": "Mikortól lehet online bejelentést tenni a NAIH felé GDPR ügyben?",
+    "expected_sources": ["05_naih_gdpr_tajekoztato.pdf"],
+    "expected_keywords": ["2018. május 25", "bejelentés"]
+  },
+  {
+    "id": "q13",
+    "question": "Hol érhető el a NAIH online bejelentő rendszere?",
+    "expected_sources": ["05_naih_gdpr_tajekoztato.pdf"],
+    "expected_keywords": ["naih.hu", "online"]
+  },
+  {
+    "id": "q14",
+    "question": "Milyen dokumentumok érhetők el a rendszerben?",
+    "expected_sources": [],
+    "expected_keywords": ["NAIH", "MASzSz", "NKI"],
+    "route": "document_list"
+  },
+  {
+    "id": "q15",
+    "question": "Érvényes-e jelenleg a belső adatvédelmi szabályzat?",
+    "expected_sources": [],
+    "expected_keywords": ["érvényes", "2024"],
+    "route": "policy_validity"
+  }
+]
