@@ -1,97 +1,99 @@
 # Agentic RAG Compliance Assistant
 
-Magyar nyelvű **Agentic RAG** prototípus belső compliance / HR / adatvédelmi kérdésekhez. A megoldás LangGraph alapú agent workflow-t, moduláris RAG algrafot, Streamlit UI-t, Docker környezetet és reprodukálható értékelési pipeline-t tartalmaz.
+**Agentic RAG** prototype for internal compliance, HR, and privacy questions. The solution includes a LangGraph-based agent workflow, a modular RAG subgraph, Streamlit UI, Docker setup, and a reproducible evaluation pipeline.
 
-## Probléma és célkitűzés
+> **Note:** The application domain is **Hungarian by design** — UI labels, user questions, PDF sources, eval questions, and answers are in Hungarian. Code, config keys, and this documentation are in English.
 
-### Üzleti probléma
-A DemoCorp munkatársai gyakran nem találják időben a szétszórt belső és hatósági dokumentumok releváns részeit (HR, adatvédelem, IT biztonság). Ez lassítja a döntéshozatalt és növeli a hibás értelmezés kockázatát.
+## Problem and goals
 
-### Miért releváns?
-Compliance kérdések időérzékenyek, a válasznak forrással alátámasztottnak kell lennie.
+### Business problem
+DemoCorp employees often cannot find relevant sections of scattered internal and regulatory documents (HR, privacy, IT security) in time. This slows decisions and increases the risk of misinterpretation.
 
-### Felhasználói igény
-- Gyors, magyar nyelvű válasz
-- Hivatkozás a forrás dokumentumra és oldalra
-- Egyszerű üdvözlés / dokumentumlista kezelése külön útvonalon
+### Why it matters
+Compliance questions are time-sensitive, and answers must be backed by sources.
 
-### Miért agentic RAG?
-Nem minden kérdés igényel visszakeresést:
-- **Üdvözlés** → közvetlen válasz
-- **Dokumentumkatalógus / érvényesség** → metadata tool
-- **Szabályzati kérdés** → RAG subgraph + szintézis + ellenőrzés
+### User needs
+- Fast answers in Hungarian
+- References to source document and page number
+- Simple greetings and document-list queries handled on separate routes
 
-## Architektúra
+### Why agentic RAG?
+Not every question needs retrieval:
+- **Greeting** → direct response
+- **Document catalog / validity** → metadata tool
+- **Policy question** → RAG subgraph + synthesis + verification
 
-Részletes tervezési döntések: [ARCHITECTURE.md](ARCHITECTURE.md)
+## Architecture
 
-### Fő LangGraph workflow (6 node)
+Detailed design decisions: [ARCHITECTURE.md](ARCHITECTURE.md)
+
+### Main LangGraph workflow (6 nodes)
 1. **router** – intent + conditional routing
-2. **query_rewriter** – RAG-barát lekérdezés
-3. **tool_executor** – tool hívás
-4. **synthesizer** – válasz generálás
-5. **verifier** – forrás-illeszkedés ellenőrzés
-6. **formatter** – végleges válasz + források
+2. **query_rewriter** – RAG-friendly query normalization
+3. **tool_executor** – tool invocation
+4. **synthesizer** – answer generation
+5. **verifier** – source alignment check
+6. **formatter** – final answer + citations
 
-### RAG subgraph (külön modul, nem számít a fő node-ok közé)
-1. **retrieve** – vektor visszakeresés (ChromaDB)
-2. **filter** – doc_type boost + lexical rerank + deduplikáció
-3. **pack_context** – kontextus csomagolás
+### RAG subgraph (separate module, not counted among main nodes)
+1. **retrieve** – vector search (ChromaDB)
+2. **filter** – doc_type boost + lexical rerank + deduplication
+3. **pack_context** – context packaging
 
-### Eszközök (tools)
-| Tool | Típus | Leírás |
-|------|-------|--------|
-| `rag_search` | Retrieval | RAG subgraph hívása |
-| `document_catalog` | Nem-RAG | Elérhető PDF-ek listázása |
-| `policy_validity` | Nem-RAG | Szabályzat metadata érvényesség ellenőrzése |
+### Tools
+| Tool | Type | Description |
+|------|------|-------------|
+| `rag_search` | Retrieval | Invokes the RAG subgraph |
+| `document_catalog` | Non-RAG | Lists available PDFs |
+| `policy_validity` | Non-RAG | Checks policy metadata validity |
 
-### Adatforrások
+### Data sources
 
-A rendszer **öt nyilvános magyar PDF-fel** dolgozik, amelyek a repó **`data/raw/`** mappájában találhatók:
+The system uses **five public Hungarian PDFs** stored in the repo under **`data/raw/`**:
 
-| Fájlnév | Tartalom |
-|---------|----------|
-| `01_naih_munkahelyi_adatvedelem.pdf` | NAIH munkahelyi adatkezelés |
-| `02_munkajogi_kisokos.pdf` | MASzSz munkajogi kisokos |
-| `03_informatikai_biztonsag.pdf` | NKI információbiztonsági kézikönyv |
-| `04_adatvedelmi_szabalyzat.pdf` | GFE adatvédelmi szabályzat |
-| `05_naih_gdpr_tajekoztato.pdf` | NAIH GDPR tájékoztató |
+| File | Content |
+|------|---------|
+| `01_naih_munkahelyi_adatvedelem.pdf` | NAIH workplace data processing |
+| `02_munkajogi_kisokos.pdf` | MASzSz labour law guide |
+| `03_informatikai_biztonsag.pdf` | NKI information security handbook |
+| `04_adatvedelmi_szabalyzat.pdf` | GFE privacy policy |
+| `05_naih_gdpr_tajekoztato.pdf` | NAIH GDPR notice |
 
-Klónozás után az ingest ezekből építi a vektor indexet. A generált index a `data/chroma/` mappába kerül (gitignore alatt, helyben épül).
+After cloning, run ingest to build the vector index. The generated index is stored in `data/chroma/` (gitignored, built locally).
 
-### Modellválasztás
-| Komponens | Választás | Indoklás |
-|-----------|-----------|----------|
-| Embedding | `paraphrase-multilingual-MiniLM-L12-v2` | Ingyenes, magyarul is működik |
-| LLM (default) | Extractive válaszépítés + determinisztikus verify | Reprodukálható, API/GPU nélkül, tesztelhető |
-| LLM (opcionális) | Ollama + `llama3.2:3b` | Nyílt forráskódú helyi modell |
+### Model choices
+| Component | Choice | Rationale |
+|-----------|--------|-----------|
+| Embedding | `paraphrase-multilingual-MiniLM-L12-v2` | Free, works for Hungarian |
+| LLM (default) | Extractive answer building + deterministic verify | Reproducible, no API/GPU, testable |
+| LLM (optional) | Ollama + `llama3.2:3b` | Open-source local model |
 
-**Trade-off:** az alapértelmezett extractive mód kevésbé „beszélgetős”, de auditálható és stabil. Ollama jobb nyelvi minőséget ad, de RAM/GPU igény és lassabb inference.
+**Trade-off:** default extractive mode is less conversational but auditable and stable. Ollama improves language quality but needs RAM/GPU and slower inference.
 
-## Tesztek
+## Tests
 
 ```powershell
 $env:PYTHONPATH = (Get-Location).Path
 pytest
 ```
 
-## Projektstruktúra
+## Project structure
 
 ```text
 agentic-rag-compliance-assistant/
 ├── app/
 │   ├── main.py                 # Streamlit UI
-│   ├── graph/                  # Fő LangGraph workflow
+│   ├── graph/                  # Main LangGraph workflow
 │   ├── rag/                    # Ingest + RAG subgraph
-│   ├── tools/                  # RAG és nem-RAG toolok
-│   └── llm/                    # Dummy + Ollama kliens
+│   ├── tools/                  # RAG and non-RAG tools
+│   └── llm/                    # Dummy + Ollama client
 ├── eval/
-│   ├── questions.json          # 15 magyar eval kérdés
+│   ├── questions.json          # 15 Hungarian eval questions
 │   ├── run_eval.py
 │   └── load_test.py
-├── tests/                        # pytest unit tesztek
+├── tests/                      # pytest unit tests
 ├── scripts/ingest_documents.py
-├── data/raw/                   # PDF források
+├── data/raw/                   # PDF sources
 ├── config.yaml
 ├── ARCHITECTURE.md
 ├── Dockerfile
@@ -99,12 +101,13 @@ agentic-rag-compliance-assistant/
 └── README.md
 ```
 
-## Telepítés és futtatás
+## Installation and running
 
-### Helyi futtatás (Windows / Linux)
+### Local (Windows / Linux)
 
 ```powershell
-cd C:\Users\User\Documents\PwC_AIEng\agentic-rag-compliance-assistant
+git clone https://github.com/szatmari-ivett/agenticragcomplianceassistant.git
+cd agenticragcomplianceassistant
 python -m venv .venv
 .\.venv\Scripts\pip install -r requirements.txt
 $env:PYTHONPATH = (Get-Location).Path
@@ -115,6 +118,8 @@ streamlit run app/main.py
 Linux/macOS:
 
 ```bash
+git clone https://github.com/szatmari-ivett/agenticragcomplianceassistant.git
+cd agenticragcomplianceassistant
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -125,7 +130,7 @@ streamlit run app/main.py
 
 ### Docker
 
-A build során ingest fut (`Dockerfile`), a PDF-ek a repó `data/raw/` mappájából kerülnek be.
+Ingest runs during the Docker build (`Dockerfile`); PDFs are copied from the repo `data/raw/` folder.
 
 ```bash
 docker compose up --build
@@ -133,17 +138,17 @@ docker compose up --build
 
 Streamlit UI: [http://localhost:8501](http://localhost:8501)
 
-Opcionális Ollama:
+Optional Ollama:
 
 ```bash
 docker compose --profile ollama up --build
 ```
 
-Majd a UI-ban válaszd az `ollama` providert, és a `config.yaml`-ban állítsd `llm.provider: ollama`.
+Then select the `ollama` provider in the UI and set `llm.provider: ollama` in `config.yaml`.
 
-## Értékelés
+## Evaluation
 
-### Funkcionális eval (15 kérdés)
+### Functional eval (15 questions)
 
 ```powershell
 $env:PYTHONPATH = (Get-Location).Path
@@ -151,59 +156,53 @@ python eval/run_eval.py --mode full_workflow --llm-provider dummy --skip-ingest
 python eval/run_eval.py --mode retrieval_only --skip-ingest
 ```
 
-**Eredmények (extractive default mód, 2026-07-19, javított retrieval után):**
+**Results (extractive default mode, 2026-07-19, after retrieval improvements):**
 
-| Mód | Átlag latency | Source recall | Keyword score |
-|-----|---------------|---------------|---------------|
+| Mode | Avg latency | Source recall | Keyword score |
+|------|-------------|---------------|---------------|
 | Full workflow | 916 ms | 0.87 | 0.63 |
 | Retrieval only | 1025 ms | 1.00 | 0.73 |
 
-**Megfigyelések:**
-- A doc_type boost + lexical rerank jelentősen javította a source recall-t.
-- Az extractive szintézis stabil keyword score-t ad dummy módban is.
-- Ollama továbbra is ajánlott természetesebb válaszokhoz.
+**Observations:**
+- doc_type boost + lexical rerank significantly improved source recall
+- extractive synthesis gives stable keyword scores even in dummy mode
+- Ollama is still recommended for more natural answers
 
-### Terhelés teszt (100 lekérdezés)
+### Load test (100 queries)
 
 ```powershell
 python eval/load_test.py --queries 100 --llm-provider dummy --skip-ingest
 ```
 
-**Eredmények:**
+**Results:**
 
-| Metrika | Érték |
-|---------|-------|
-| Átlag latency | 140 ms |
+| Metric | Value |
+|--------|-------|
+| Avg latency | 140 ms |
 | p50 | 86 ms |
 | p95 | 112 ms |
 | Max | 6830 ms |
 | Throughput | 7.13 QPS |
 
-**Bottleneck:** dummy LLM mellett főleg embedding + vektor retrieval; Ollama mellett az LLM inference dominálna.
+**Bottleneck:** with dummy LLM, mainly embedding + vector retrieval; with Ollama, LLM inference would dominate.
 
-**Optimalizálási javaslatok:**
-1. Embedding cache ismétlődő kérdésekre
-2. `top_k` és chunk méret csökkentése a retrieval gyorsításához
+**Optimization ideas:**
+1. Embedding cache for repeated questions
+2. Reduce `top_k` and chunk size to speed up retrieval
 
-## Git
+## Repository
 
-A projekt lokális git repóként inicializálva. **GitHub push nem történt.**
+Public repo: [https://github.com/szatmari-ivett/agenticragcomplianceassistant](https://github.com/szatmari-ivett/agenticragcomplianceassistant)
 
-```bash
-git init
-git add .
-git commit -m "Initial agentic RAG compliance assistant prototype"
-```
+## Requirements checklist
 
-## Követelmény checklist
-
-- [x] LangGraph agent workflow (6 node) + conditional routing
-- [x] State management köztes eredményekkel
-- [x] ≥2 tool (RAG + nem-RAG)
-- [x] Külön RAG subgraph
-- [x] Magyar PDF adatforrások
-- [x] Ingyenes LLM (dummy + opcionális Ollama)
-- [x] Streamlit UI agent trace + RAG chunk megjelenítéssel
+- [x] LangGraph agent workflow (6 nodes) + conditional routing
+- [x] State management with intermediate results
+- [x] ≥2 tools (RAG + non-RAG)
+- [x] Separate RAG subgraph
+- [x] Hungarian PDF data sources
+- [x] Free LLM (dummy + optional Ollama)
+- [x] Streamlit UI with agent trace + RAG chunk display
 - [x] Dockerfile + docker-compose
-- [x] 15 kérdéses eval + load test
-- [x] README telepítési útmutatóval
+- [x] 15-question eval + load test
+- [x] README with setup guide

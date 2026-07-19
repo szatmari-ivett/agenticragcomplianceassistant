@@ -1,150 +1,152 @@
 # ARCHITECTURE.md
 
-## Cél
+## Purpose
 
-Ez a dokumentum a **DemoCorp Compliance Asszisztens** tervezési döntéseit rögzíti: miért agentic RAG, hogyan válik szét a fő workflow és a RAG alrendszer, és hol vannak a tudatos kompromisszumok.
+This document records the design decisions for the **DemoCorp Compliance Assistant**: why agentic RAG, how the main workflow and RAG subsystem are separated, and where intentional trade-offs were made.
 
-## Probléma
+The application serves **Hungarian** compliance / HR / IT security questions. Documentation is in English; user-facing text and source documents are in Hungarian.
 
-A felhasználók magyar compliance / HR / IT biztonsági kérdéseket tesznek fel. A válasznak:
+## Problem
 
-- gyorsnak,
-- magyar nyelvűnek,
-- forrással alátámaszthatónak
+Users ask Hungarian compliance / HR / IT security questions. Answers must be:
 
-kell lennie anélkül, hogy minden kérdéshez teljes dokumentum-keresés futna.
+- fast,
+- in Hungarian,
+- backed by sources
 
-## Magas szintű architektúra
+without running full document search for every question.
+
+## High-level architecture
 
 ```text
 Streamlit UI
     │
     ▼
-LangGraph fő workflow (6 node)
-    ├── router (determinisztikus intent)
-    ├── query_rewriter (determinisztikus normalizálás)
+LangGraph main workflow (6 nodes)
+    ├── router (deterministic intent)
+    ├── query_rewriter (deterministic normalization)
     ├── tool_executor
     │     ├── document_catalog
     │     ├── policy_validity
     │     └── rag_search ──► RAG subgraph
     ├── synthesizer (extractive dummy / Ollama generative)
-    ├── verifier (token-overlap heurisztika)
+    ├── verifier (token-overlap heuristic)
     └── formatter
 
-RAG subgraph (3 node)
+RAG subgraph (3 nodes)
     ├── retrieve (Chroma + embedding)
     ├── filter (doc_type boost + keyword rerank)
     └── pack_context
 ```
 
-## Miért agentic?
+## Why agentic?
 
-| Intent | Útvonal | Indok |
-|--------|---------|-------|
-| `greeting` | formatter | nincs szükség retrievalre |
-| `document_list` | metadata tool | gyors katalógus |
-| `policy_validity` | metadata tool | hatály metaadat, nem chunk szöveg |
-| `policy_question` | RAG + szintézis + verify | tartalmi kérdés |
+| Intent | Route | Rationale |
+|--------|-------|-----------|
+| `greeting` | formatter | no retrieval needed |
+| `document_list` | metadata tool | fast catalog lookup |
+| `policy_validity` | metadata tool | validity metadata, not chunk text |
+| `policy_question` | RAG + synthesis + verify | content question |
 
-Ez csökkenti a felesleges embedding hívásokat és demonstrálja az autonóm routingot.
+This reduces unnecessary embedding calls and demonstrates autonomous routing.
 
-## Fő komponensek
+## Core components
 
 ### 1. Intent routing (`app/graph/intent.py`)
 
-- **Döntés:** determinisztikus szabályok, nem LLM intent classifier.
-- **Indok:** reprodukálható, tesztelhető, nincs API függés.
-- **Trade-off:** kevésbé rugalmas, mint egy fine-tuned classifier.
+- **Decision:** deterministic rules, not an LLM intent classifier.
+- **Rationale:** reproducible, testable, no API dependency.
+- **Trade-off:** less flexible than a fine-tuned classifier.
 
 ### 2. Query rewrite (`app/graph/query_rewrite.py`)
 
-- **Döntés:** szabály-alapú tisztítás (filler szavak eltávolítása).
-- **Indok:** a korábbi dummy LLM „rewrite” valójában no-op volt.
-- **Trade-off:** nem érti a szinonimákat mélyen.
+- **Decision:** rule-based cleanup (remove filler words).
+- **Rationale:** the previous dummy LLM “rewrite” was effectively a no-op.
+- **Trade-off:** does not handle synonyms deeply.
 
 ### 3. RAG retrieval (`app/rag/`)
 
 - **Embedding:** `paraphrase-multilingual-MiniLM-L12-v2`
 - **Vector store:** ChromaDB persistent
-- **Chunkolás:** 800 / 120 overlap, metadata: `source`, `page`, `doc_type`, `title`, `effective_date`
+- **Chunking:** 800 chars / 120 overlap, metadata: `source`, `page`, `doc_type`, `title`, `effective_date`
 - **Rerank:** `app/rag/ranking.py`
   - doc_type boost
   - query-chunk token overlap
-  - deduplikáció forrás+oldal szerint
+  - deduplication by source + page
 
-**Miért nincs cross-encoder?** prototípus méret és futási idő. A doc_type + lexical rerank mérhető javulást ad anélkül, hogy nehéz modellt töltene.
+**Why no cross-encoder?** prototype scope and runtime. doc_type + lexical rerank gives measurable improvement without loading a heavy model.
 
-### 4. Szintézis (`app/graph/answer.py`)
+### 4. Synthesis (`app/graph/answer.py`)
 
-| Provider | Viselkedés |
-|----------|------------|
-| `dummy` (default) | extractive: releváns mondatok kiválasztása chunkokból |
-| `ollama` | generative: helyi LLM a csomagolt kontextusból |
+| Provider | Behavior |
+|----------|----------|
+| `dummy` (default) | extractive: select relevant sentences from chunks |
+| `ollama` | generative: local LLM from packed context |
 
-**Indok:** a dummy provider ne „színleljen LLM-et”, hanem valóban a visszakeresett szövegből válaszoljon.
+**Rationale:** the dummy provider should not pretend to be an LLM — it answers from retrieved text.
 
 ### 5. Verifier (`app/graph/verification.py`)
 
-- **Döntés:** token-overlap heurisztika a válasz és chunkok között.
-- **Küszöb:** min. 2 közös token + 15% overlap.
-- **Indok:** korábbi dummy verifier mindig `IGEN|0.82` volt.
-- **Trade-off:** nem NLP NLI modell, de auditálható és unit tesztelhető.
+- **Decision:** token-overlap heuristic between answer and chunks.
+- **Threshold:** min. 2 shared tokens + 15% overlap.
+- **Rationale:** the previous dummy verifier always returned `YES|0.82`.
+- **Trade-off:** not an NLP NLI model, but auditable and unit-testable.
 
-### 6. Metadata toolok (`app/tools/document_tools.py`)
+### 6. Metadata tools (`app/tools/document_tools.py`)
 
-- `document_catalog`: indexelt dokumentumok listája
-- `policy_validity`: hatály kezdete alapján **metaadat-szerinti** aktualitás
+- `document_catalog`: list of indexed documents
+- `policy_validity`: **metadata-based** currency check by effective date
 
-**Fontos korlát:** ez nem jogi érvényesség-ellenőrzés, csak a projekt katalógus metaadatának ellenőrzése. A README és a tool output is ezt kommunikálja.
+**Important limitation:** this is not legal validity assessment, only a check against project catalog metadata. The README and tool output communicate this clearly.
 
-## Állapotkezelés
+## State management
 
-`AgentState` (`app/graph/state.py`) tárolja:
+`AgentState` (`app/graph/state.py`) stores:
 
 - routing: `intent`, `route`
 - RAG: `rewritten_query`, `retrieved_chunks`, `packed_context`
 - tool: `tool_name`, `tool_output`
-- válasz: `draft_answer`, `final_answer`, `verified`, `confidence`
-- observability: `trace`, `rag_trace` (reducerrel append)
+- answer: `draft_answer`, `final_answer`, `verified`, `confidence`
+- observability: `trace`, `rag_trace` (appended via reducer)
 
-## Teljesítmény
+## Performance
 
-- **Workflow cache:** `get_workflow_app()` és `get_rag_subgraph_app()` `@lru_cache`-sel.
+- **Workflow cache:** `get_workflow_app()` and `get_rag_subgraph_app()` use `@lru_cache`.
 - **Load test bottleneck (dummy):** embedding + retrieval.
-- **Javasolt optimalizációk:**
-  1. embedding cache ismétlődő query-kre
-  2. `top_k` / `candidate_multiplier` finomhangolás
+- **Suggested optimizations:**
+  1. embedding cache for repeated queries
+  2. tune `top_k` / `candidate_multiplier`
 
-## Tesztelés
+## Testing
 
-`tests/` mappa:
+`tests/` folder:
 
-- intent / rewrite / verify / ranking / answer unit tesztek
-- workflow routing teszt mock RAG-gal
+- intent / rewrite / verify / ranking / answer unit tests
+- workflow routing test with mocked RAG
 
-Futtatás:
+Run:
 
 ```bash
 pytest
 ```
 
-## Reprodukálhatóság
+## Reproducibility
 
-- `requirements.txt` pinelt verziókkal
-- `config.yaml` centralizált paraméterek
-- `scripts/ingest_documents.py` determinisztikus index építés
-- Docker build ingestet futtat
+- pinned versions in `requirements.txt`
+- centralized parameters in `config.yaml`
+- deterministic index build via `scripts/ingest_documents.py`
+- Docker build runs ingest
 
 ## Known limitations
 
-1. Keyword-alapú intent routing nem fedezi le az összes árnyalt kérdést.
-2. Extractive dummy válasz kevésbé természetes, mint Ollama.
-3. Retrieval minőség erősen függ a PDF szövegkinyerés minőségétől.
-4. A vegyes nyilvános PDF korpusz demo jellegű, nem valós céges szabályzat-csomag.
+1. Keyword-based intent routing does not cover all nuanced questions.
+2. Extractive dummy answers are less natural than Ollama.
+3. Retrieval quality depends heavily on PDF text extraction quality.
+4. The mixed public PDF corpus is demo-grade, not a real corporate policy bundle.
 
-## Bővítési irányok
+## Extension directions
 
 1. Cross-encoder reranker
 2. LangSmith / OpenTelemetry trace export
 3. CI pipeline (`pytest` + docker build)
-4. Ollama alapértelmezett eval futtatás a generatív minőség méréséhez
+4. Ollama as default eval mode to measure generative quality
