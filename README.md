@@ -46,12 +46,18 @@ Részletes tervezési döntések: [ARCHITECTURE.md](ARCHITECTURE.md)
 | `policy_validity` | Nem-RAG | Szabályzat metadata érvényesség ellenőrzése |
 
 ### Adatforrások
-Nyilvános magyar PDF-ek a `data/raw/` mappában:
-- NAIH munkahelyi adatkezelés
-- MASzSz munkajogi kisokos
-- NKI információbiztonsági kézikönyv
-- GFE adatvédelmi szabályzat
-- NAIH GDPR tájékoztató
+
+A rendszer **öt nyilvános magyar PDF-fel** dolgozik, amelyek a repó **`data/raw/`** mappájában találhatók:
+
+| Fájlnév | Tartalom |
+|---------|----------|
+| `01_naih_munkahelyi_adatvedelem.pdf` | NAIH munkahelyi adatkezelés |
+| `02_munkajogi_kisokos.pdf` | MASzSz munkajogi kisokos |
+| `03_informatikai_biztonsag.pdf` | NKI információbiztonsági kézikönyv |
+| `04_adatvedelmi_szabalyzat.pdf` | GFE adatvédelmi szabályzat |
+| `05_naih_gdpr_tajekoztato.pdf` | NAIH GDPR tájékoztató |
+
+Klónozás után az ingest ezekből építi a vektor indexet. A generált index a `data/chroma/` mappába kerül (gitignore alatt, helyben épül).
 
 ### Modellválasztás
 | Komponens | Választás | Indoklás |
@@ -118,6 +124,8 @@ streamlit run app/main.py
 ```
 
 ### Docker
+
+A build során ingest fut (`Dockerfile`), a PDF-ek a repó `data/raw/` mappájából kerülnek be.
 
 ```bash
 docker compose up --build

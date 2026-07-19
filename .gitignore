@@ -7,8 +7,10 @@ venv/
 .idea/
 .vscode/
 *.log
+.pytest_cache/
 data/chroma/
 data/eval_results/
 .streamlit/secrets.toml
 .DS_Store
 Thumbs.db
+*_tmp.pdf
