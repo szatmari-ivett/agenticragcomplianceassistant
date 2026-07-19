@@ -2,7 +2,7 @@
 
 **Agentic RAG** prototype for internal compliance, HR, and privacy questions. The solution includes a LangGraph-based agent workflow, a modular RAG subgraph, Streamlit UI, Docker setup, and a reproducible evaluation pipeline.
 
-> **Note:** The application domain is **Hungarian by design** — UI labels, user questions, PDF sources, eval questions, and answers are in Hungarian. Code, config keys, and this documentation are in English.
+> **Note:** The application domain is **Hungarian by design** — UI labels, user questions, PDF sources, eval questions, and answers are in Hungarian.
 
 ## Problem and goals
 

@@ -4,7 +4,7 @@
 
 This document records the design decisions for the **DemoCorp Compliance Assistant**: why agentic RAG, how the main workflow and RAG subsystem are separated, and where intentional trade-offs were made.
 
-The application serves **Hungarian** compliance / HR / IT security questions. Documentation is in English; user-facing text and source documents are in Hungarian.
+The application serves **Hungarian** compliance / HR / IT security questions. User-facing text and source documents are in Hungarian.
 
 ## Problem
 
